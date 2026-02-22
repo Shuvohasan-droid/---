@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>খরচ বাঁচাও - প্রো</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #27ae60; --secondary: #2c3e50; --danger: #e74c3c; --bg: #f0f2f5; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: var(--bg); margin: 0; }
+        
+        /* পাসওয়ার্ড স্ক্রিন */
+        #login-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; background: var(--bg); }
+        .login-card { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; width: 300px; }
+        .pass-input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; text-align: center; font-size: 18px; letter-spacing: 5px; }
+        .login-btn { background: var(--primary); color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; }
+
+        /* মেইন অ্যাপ কন্টেইনার */
+        #main-app { display: none; padding-top: 60px; }
+
+        /* টপ নেভিগেশন বার */
+        .navbar { position: fixed; top: 0; left: 0; right: 0; height: 60px; background: white; display: flex; align-items: center; padding: 0 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 100; }
+        .menu-icon { font-size: 24px; cursor: pointer; color: var(--secondary); margin-right: 15px; }
+        .app-title { font-size: 20px; font-weight: bold; color: var(--primary); flex-grow: 1; }
+
+        /* সাইড মেনু (Drawer) */
+        .side-menu { position: fixed; top: 0; left: -280px; width: 280px; height: 100%; background: var(--secondary); color: white; transition: 0.3s; z-index: 200; padding-top: 20px; }
+        .side-menu.active { left: 0; }
+        .menu-item { padding: 15px 25px; display: flex; align-items: center; cursor: pointer; transition: 0.2s; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .menu-item:hover { background: rgba(255,255,255,0.1); }
+        .menu-item span { margin-right: 15px; font-size: 20px; }
+
+        /* মেনু ওপেন থাকলে ব্যাকগ্রাউন্ড আবছা করা */
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; z-index: 150; }
+        .overlay.active { display: block; }
+
+        /* অ্যাপ কন্টেন্ট */
+        .content { max-width: 450px; margin: 0 auto; padding: 20px; }
+        .summary-box { background: var(--secondary); color: white; padding: 20px; border-radius: 15px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .chart-container { height: 200px; margin-bottom: 20px; background: white; padding: 15px; border-radius: 15px; }
+        .input-card { background: white; padding: 20px; border-radius: 15px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .input-group { display: flex; flex-direction: column; gap: 10px; }
+        input, select { padding: 12px; border-radius: 8px; border: 1px solid #ddd; outline: none; }
+        #add-btn { background: var(--primary); color: white; border: none; padding: 14px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        ul { list-style: none; padding: 0; }
+        li { background: white; margin-bottom: 10px; padding: 15px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+        .del-btn { color: var(--danger); border: none; background: none; font-size: 14px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-card">
+            <h2>খরচ বাঁচাও 🔐</h2>
+            <input type="password" id="pass-field" class="pass-input" placeholder="*****">
+            <button class="login-btn" onclick="checkPassword()">আনলক করুন</button>
+            <p id="error-msg" style="color:red; font-size: 12px; margin-top:10px; display:none;">ভুল পাসওয়ার্ড!</p>
+        </div>
+    </div>
+
+    <div class="side-menu" id="side-menu">
+        <div style="padding: 20px; font-size: 22px; font-weight: bold; border-bottom: 1px solid rgba(255,255,255,0.2);">মেনু</div>
+        <div class="menu-item" onclick="toggleMenu()"><span>🏠</span> ড্যাশবোর্ড</div>
+        <div class="menu-item" onclick="exportData()"><span>📤</span> এক্সপোর্ট ডাটা (Excel)</div>
+        <div class="menu-item" onclick="alert('ভবিষ্যতে এখানে সেভিংস অপশন আসবে!')"><span>💰</span> সেভিংস গোল (আসছে)</div>
+        <div class="menu-item" onclick="alert('ভবিষ্যতে এখানে লোন ট্র্যাকার আসবে!')"><span>💳</span> লোন ট্র্যাকার (আসছে)</div>
+        <div class="menu-item" style="color: var(--danger);" onclick="logout()"><span>🔒</span> লগ আউট</div>
+    </div>
+    <div class="overlay" id="overlay" onclick="toggleMenu()"></div>
+
+    <div id="main-app">
+        <div class="navbar">
+            <div class="menu-icon" onclick="toggleMenu()">☰</div>
+            <div class="app-title">খরচ বাঁচাও</div>
+        </div>
+
+        <div class="content">
+            <input type="number" id="monthly-budget" class="budget-input" style="width:100%; margin-bottom:15px; padding:10px; border-radius:8px; border:1px solid #ddd;" placeholder="মাসিক বাজেট (৳)" oninput="updateUI()">
+
+            <div class="summary-box" id="sum-box">
+                <div>
+                    <span style="font-size: 14px; opacity: 0.8;">মোট খরচ</span>
+                    <div style="font-size: 26px; font-weight: bold;">৳ <span id="total-val">০</span></div>
+                </div>
+                <div id="status-icon" style="font-size: 30px;">📉</div>
+            </div>
+
+            <div class="chart-container"><canvas id="expenseChart"></canvas></div>
+
+            <div class="input-card">
+                <div class="input-group">
+                    <input type="date" id="expense-date">
+                    <select id="expense-category">
+                        <option value="" disabled selected>ক্যাটাগরি</option>
+                        <option value="খাবার 🍔">খাবার 🍔</option>
+                        <option value="যাতায়াত 🚌">যাতায়াত 🚌</option>
+                        <option value="বিল 📄">বিল 📄</option>
+                        <option value="চিকিৎসা 💊">চিকিৎসা 💊</option>
+                        <option value="শপিং 🛍️">শপিং 🛍️</option>
+                        <option value="অন্যান্য 📦">অন্যান্য 📦</option>
+                    </select>
+                    <input type="number" id="expense-amount" placeholder="টাকার পরিমাণ">
+                    <button id="add-btn" onclick="addExpense()">হিসাব যোগ করুন</button>
+                </div>
+            </div>
+
+            <ul id="expense-list"></ul>
+        </div>
+    </div>
+
+<script>
+    const APP_PASSWORD = "42011"; 
+    let expenses = JSON.parse(localStorage.getItem('khorochDataSecured')) || [];
+    let myChart = null;
+
+    // মেনু টগল ফাংশন
+    function toggleMenu() {
+        document.getElementById('side-menu').classList.toggle('active');
+        document.getElementById('overlay').classList.toggle('active');
+    }
+
+    function checkPassword() {
+        const input = document.getElementById('pass-field').value;
+        if(input === APP_PASSWORD) {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'block';
+            updateUI();
+        } else {
+            document.getElementById('error-msg').style.display = 'block';
+        }
+    }
+
+    function logout() { location.reload(); }
+
+    function updateUI() {
+        const list = document.getElementById('expense-list');
+        const totalVal = document.getElementById('total-val');
+        const budget = document.getElementById('monthly-budget').value;
+        const sumBox = document.getElementById('sum-box');
+        
+        localStorage.setItem('budgetSecured', budget);
+        list.innerHTML = '';
+        let total = 0;
+        let categoryTotals = {};
+
+        expenses.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+        expenses.forEach((item, index) => {
+            let amt = parseFloat(item.amount);
+            total += amt;
+            categoryTotals[item.name] = (categoryTotals[item.name] || 0) + amt;
+
+            const li = document.createElement('li');
+            li.innerHTML = `<div><small>${item.date}</small><br><b>${item.name}</b></div>
+                            <div style="text-align:right"><b>৳${amt}</b><br><button class="del-btn" onclick="deleteEx(${index})">🗑️</button></div>`;
+            list.appendChild(li);
+        });
+
+        totalVal.innerText = total.toLocaleString('bn-BD');
+        localStorage.setItem('khorochDataSecured', JSON.stringify(expenses));
+
+        if (budget && total > parseFloat(budget)) { 
+            sumBox.style.backgroundColor = '#e74c3c'; 
+            document.getElementById('status-icon').innerText = '🚨';
+        } else { 
+            sumBox.style.backgroundColor = '#2c3e50'; 
+            document.getElementById('status-icon').innerText = '📉';
+        }
+        
+        updateChart(categoryTotals);
+    }
+
+    function updateChart(totals) {
+        const ctx = document.getElementById('expenseChart').getContext('2d');
+        if (myChart) myChart.destroy();
+        if(Object.keys(totals).length === 0) return;
+        myChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: Object.keys(totals),
+                datasets: [{ data: Object.values(totals), backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'] }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    function addExpense() {
+        const date = document.getElementById('expense-date').value;
+        const cat = document.getElementById('expense-category').value;
+        const amt = document.getElementById('expense-amount').value;
+        if(date && cat && amt) {
+            expenses.push({date, name: cat, amount: amt});
+            document.getElementById('expense-amount').value = '';
+            updateUI();
+        }
+    }
+
+    function deleteEx(index) {
+        if(confirm("মুছে ফেলবেন?")) { expenses.splice(index, 1); updateUI(); }
+    }
+
+    function exportData() {
+        let csv = "Date,Category,Amount\n";
+        expenses.forEach(i => csv += `${i.date},${i.name},${i.amount}\n`);
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.setAttribute('href', url);
+        a.setAttribute('download', 'hishab.csv');
+        a.click();
+        toggleMenu(); // এক্সপোর্ট শেষে মেনু বন্ধ হবে
+    }
+
+    document.getElementById('monthly-budget').value = localStorage.getItem('budgetSecured') || "";
+    document.getElementById('expense-date').valueAsDate = new Date();
+</script>
+</body>
+</html>
